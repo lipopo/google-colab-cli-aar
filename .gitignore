@@ -1,0 +1,17 @@
+/tools/
+/upstream/
+/build/
+/dist/*
+!/dist/colab.aar
+!/dist/colab-demo.apk
+!/dist/colab-android-src.zip
+!/dist/SHA256SUMS
+__pycache__/
+*.jks
+*.keystore
+*.p12
+.env
+local.properties
+oauth.enc
+token.json
+application_default_credentials.json
