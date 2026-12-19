@@ -1,8 +1,7 @@
 name: Publish Android AAR
-
 on:
   push:
-    branches: ['release/v1.0.0']
+    tags: ['v*']
 
 permissions:
   contents: write
@@ -14,21 +13,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/v1.0.0
           persist-credentials: false
-      - name: Verify and publish colab.aar
+      - name: Check all Android artifacts
+        run: |
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          python3 tests/artifacts.py
+      - name: Publish universal and single-ABI libraries
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v1.0.0
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          grep '  colab\.aar$' SHA256SUMS | sha256sum --check --strict
-          digest=$(sha256sum colab.aar | cut -d' ' -f1)
-          gh release create "$TAG" colab.aar --verify-tag \
-            --title "Google Colab CLI for Android $TAG" \
-            --notes "Android AAR for arm64-v8a (API 26+). Includes CPython and the Colab CLI.
+          grep -E "  colab(-[a-z0-9_-]+)?[.]aar$" SHA256SUMS > SHA256SUMS.aar
+          gh release create "$TAG" colab.aar colab-{arm64-v8a,armeabi-v7a,x86,x86_64}.aar SHA256SUMS.aar \
+            --verify-tag --title "Google Colab CLI for Android $TAG" \
+            --notes "Use colab.aar for all four Android ABIs or select one ABI-specific AAR. Minimum API 26.
 
-          [Integration guide](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)
-
-          SHA-256 (colab.aar)  $digest"
+          [Integration guide](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)"

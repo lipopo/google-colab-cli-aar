@@ -7,7 +7,7 @@ nbformat
 filelock
 packaging
 prompt-toolkit
-pydantic==2.13.4
+pydantic==2.13.3
 pygments
 requests[socks]
 rich

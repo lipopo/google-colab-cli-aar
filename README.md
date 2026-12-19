@@ -1,6 +1,6 @@
 # Colab Terminal for Android
 
-[上游 google-colab-cli](https://github.com/googlecolab/google-colab-cli/tree/8ba63ff1702dc15a7ac47bf68d187ca826f1d9b7) 的 Android 封装。AAR 内置 CPython 3.13.8、原版 CLI、Google 的 Jupyter 客户端分支、Python 依赖、OpenSSH 和 Android 适配层。每条命令启动独立进程，手机无需 Termux、电脑代理或 Python 安装。代码在 Colab 运行时执行。Google 登录、Colab 后端和 WebSocket 都需要网络。
+[上游 google-colab-cli](https://github.com/googlecolab/google-colab-cli/tree/8ba63ff1702dc15a7ac47bf68d187ca826f1d9b7) 的 Android 封装。AAR 内置 CPython 3.12.13、原版 CLI、Google 的 Jupyter 客户端分支、Python 依赖、OpenSSH 和 Android 适配层。每条命令启动独立进程，手机无需 Termux、电脑代理或 Python 安装。代码在 Colab 运行时执行。Google 登录、Colab 后端和 WebSocket 都需要网络。
 
 ## 下载
 
@@ -8,9 +8,21 @@
 
 克隆仓库后运行 `(cd dist && sha256sum -c SHA256SUMS)` 校验制品。重新构建后运行 `bash package.sh` 更新源码包和校验值。
 
+### 选择一个 AAR
+
+| 制品 | 适用场景 | Gradle 任务 |
+| --- | --- | --- |
+| [colab.aar](dist/colab.aar) | 通用版，包含下列四种 ABI | :lib:assembleUniversalRelease |
+| [colab-arm64-v8a.aar](dist/colab-arm64-v8a.aar) | 64 位 ARM 手机、平板 | :lib:assembleArm64Release |
+| [colab-armeabi-v7a.aar](dist/colab-armeabi-v7a.aar) | 32 位 ARM 应用和设备 | :lib:assembleArmv7Release |
+| [colab-x86_64.aar](dist/colab-x86_64.aar) | 64 位 Intel / AMD 安卓模拟器 | :lib:assembleX64Release |
+| [colab-x86.aar](dist/colab-x86.aar) | 32 位 x86 Android 环境 | :lib:assembleX86Release |
+
+宿主只需选择一份。通用版将 Python 标准库及纯 Python 依赖放在共享资源中。启动时读取 Android 选中的 libcolab.so 的 ELF 头，按实际进程架构解压扩展和 SSH 依赖。标准 ABI 过滤只处理 JNI 库，无法自动裁剪 assets 中其他架构的压缩包。若宿主只发布一种 ABI，建议选择对应的单架构 AAR，并将宿主 ndk.abiFilters 设为相同 ABI。
+
 ## 试用
 
-使用 arm64-v8a Android 设备。清单最低 API 26，实际测试机为 Android 16 PHK110。安装 dist/colab-demo.apk 后打开 Colab Terminal。首次启动命令会解压运行包。
+支持以下四种 ABI，最低 Android 8.0（API 26）。实际测试机为 Android 16 PHK110。安装 dist/colab-demo.apk 后打开 Colab Terminal。首次启动命令会解压运行包。
 
 1. 点「登录 / 账号」执行 whoami。在系统浏览器检查 Google 权限并授权，复制 Google 页面显示的一次性授权码，返回应用粘贴并提交。登录后可用 sessions 列出会话。auth 命令用于将凭据传入运行时，与客户端登录用途不同。
 2. 命令栏输入 help、new --help 或 exec --help。可省略 colab。支持引号和反斜线转义，管道与重定向请使用下方标准输入和文件功能。
@@ -26,14 +38,13 @@
 android {
     defaultConfig {
         minSdk = 26
-        ndk { abiFilters += "arm64-v8a" }
     }
     packaging { jniLibs { useLegacyPackaging = true } }
 }
 dependencies { implementation(files("libs/colab.aar")) }
 ```
 
-Java 入口是 dev.colab.mobile.Colab。完整的回调和流处理见 demo/MainActivity.java。以下片段在工作线程运行，ui 为宿主实现的 Colab.Interaction。
+Java 入口是 dev.colab.mobile.Colab。完整的回调和流处理见 [MainActivity.java](demo/src/main/java/dev/colab/demo/MainActivity.java)。以下片段在工作线程运行，ui 为宿主实现的 Colab.Interaction。
 
 ```java
 Colab cli = new Colab(context);
@@ -48,21 +59,35 @@ start 的参数依次为交互回调、是否使用逐行 REPL 和命令参数�
 
 ## 构建和测试
 
-在 Linux x86_64 上准备 Bash、Git、curl、zip、unzip、dpkg-deb、Python 3.13、pip 和 adb。首次准备需访问 GitHub、Android SDK、Maven、PyPI、Flet 和 Termux 仓库。上游版本以 bootstrap.sh 的提交为准。依赖版本见 requirements.lock，JDK 和 Termux 索引为滚动下载。
+工程使用 Gradle Wrapper 8.11.1 和 Android Gradle Plugin 8.9.2。lib 是 Android Library 模块，demo 是 Android Application 模块，默认依赖 universalRelease。直接以项目模块引入时，宿主可在 defaultConfig 添加 `missingDimensionStrategy("abi", "universal")`。
+
+在 Linux x86_64 准备 Bash、Git、curl、zip、unzip、dpkg-deb、binutils、Python 3.12+、pip、LLVM 的 llvm-objcopy 和 adb。可通过 LLVM_OBJCOPY 指定可执行文件路径。首次准备需联网。bootstrap.sh 下载 SDK 35、JDK 21、固定提交的上游代码、Flet CPython 3.12.13、Android 扩展和 OpenSSH。原生依赖的 URL 与 SHA-256 见 scripts/native.lock.json。32 位 x86 额外编译 LLVM compiler-rt 的原子操作支持库。
 
 ```sh
 bash bootstrap.sh
 bash build.sh
+(cd dist && sha256sum -c SHA256SUMS)
 adb install --no-incremental -r dist/colab-demo.apk
 adb shell am start -n dev.colab.demo/.MainActivity
 bash tests/device.sh
 ```
 
-构建脚本使用 javac、D8、aapt2 和 Apktool 2.12.1，先生成 AAR，再解包该 AAR 组装 Demo，经 Apktool 重建、zipalign 对齐、apksigner 测试签名及校验。tools/debug.jks 只供本地调试。tests/device.sh 在 Android 16 的 adb shell 下用独立目录和合成凭据执行，检查版本、Keystore 往返、退出和 OAuth 取消路径。tests/check.py 检查上游全部命令的帮助及 PKCE 参数。测试不会创建 Colab 运行时。
+build.sh 用 Gradle 同时生成所有 Release 变体，收集到 dist，执行 ELF、签名、对齐及内容校验。Demo 使用本机 tools/debug.jks 测试签名。若自行构建的 APK 与已安装版本签名不同，不能保留数据直接覆盖安装。
+
+也可在准备依赖后单独运行 Gradle。单个任务只产出对应制品，预处理阶段仍会准备四种原生依赖。
+
+```sh
+export JAVA_HOME="$PWD/tools/jdk"
+export GRADLE_USER_HOME="$PWD/tools/gradle-home"
+./gradlew :lib:assembleRelease :demo:assembleRelease
+./gradlew :lib:assembleArm64Release
+```
+
+Gradle 原始产物位于 lib/build/outputs/aar 和 demo/build/outputs/apk/release。Android Studio 可直接打开项目根目录。首次导入前在 Linux 环境完成 bootstrap.sh，Gradle JDK 使用 JDK 21。
 
 ## 已知边界
 
-- 只打包 arm64-v8a。CLI 版本标签 0.7.1+8ba63ff 标识本次源码快照。上游 pyproject 声明 jupyter-kernel-client 0.9.0，但 uv.lock 固定的 Google 分支 f18e982 报告 0.8.0，本项目采用锁文件提交。
+- CLI 版本标签 0.7.1+8ba63ff 标识本次源码快照。上游 pyproject 声明 jupyter-kernel-client 0.9.0，但 uv.lock 固定的 Google 分支 f18e982 报告 0.8.0，本项目采用锁文件提交。
 - Demo 是文本控制台，支持逐行 REPL 和 SSH 输入，不提供完整终端模拟、全屏程序或桌面快捷键。首次 SSH 默认生成应用私有 Ed25519 身份。SSH 继承上游代理及主机密钥策略。
 - update 可检查更新。Android 不支持桌面版 update --install 自更新，升级需重建并安装新 APK。后台自动更新检查已关闭。
 - Google 授权、账号配额、远端运行时、Drive、SSH 和实际文件传输需要在线验证。手机熄屏或应用被回收时，命令可能中断。
@@ -70,3 +95,5 @@ bash tests/device.sh
 ## 验证记录
 
 真机结果见 [VALIDATION.md](VALIDATION.md)。本地可运行 python3 tests/artifacts.py 核对 AAR 和 APK 中的资产与原生库。tests/device.sh 还会从打包的 Python 环境运行 tests/check.py 和 tests/download.py，分别验证命令帮助与原始文件下载适配。首次使用脚本需要解锁并授权 USB 调试。它仅使用测试目录，不读取 Demo 的登录凭据。
+
+在启用了 IA32 兼容的 x86_64 Linux 上，可用 `bash tests/intel.sh x86` 和 `bash tests/intel.sh x86_64` 补充测试。需要 e2fsprogs 的 debugfs、Android 11 系统镜像及约 6 GiB 临时磁盘空间。脚本只修改测试副本的 ELF 解释器路径。测试范围与已知限制见验证记录。

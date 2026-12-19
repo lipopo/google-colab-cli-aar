@@ -1,5 +1,10 @@
 #!/bin/bash
-set -eu
-python3 tests/artifacts.py
-zip -q -r dist/colab-android-src.zip README.md VALIDATION.md *.sh *.py requirements.in requirements.lock .gitignore demo lib tests -x '*__pycache__*'
-(cd dist && sha256sum colab.aar colab-demo.apk colab-android-src.zip > SHA256SUMS)
+set -euo pipefail
+source_zip="$PWD/dist/colab-android-src.zip"
+tmp=$(mktemp -d "$PWD/build/sources-XXXXXX")
+zip -q -r "$tmp/src.zip" README.md VALIDATION.md *.sh *.py requirements.* .gitignore \
+  *.gradle gradle.properties gradlew gradlew.bat gradle scripts lib/build.gradle lib/src \
+  demo/build.gradle demo/src tests .github -x '*__pycache__*'
+mv "$tmp/src.zip" "$source_zip"
+rmdir "$tmp"
+(cd dist && sha256sum colab.aar colab-*.aar colab-demo.apk colab-android-src.zip > SHA256SUMS)

@@ -1,0 +1,41 @@
+plugins { id 'com.android.library' }
+
+def targets = [arm64: 'arm64-v8a', armv7: 'armeabi-v7a', x64: 'x86_64', x86: 'x86']
+def runtime = layout.buildDirectory.dir('runtime').get().asFile
+
+android {
+    namespace 'dev.colab.mobile'
+    compileSdk 35
+    defaultConfig { minSdk 26 }
+    flavorDimensions 'abi'
+    productFlavors {
+        universal { dimension 'abi' }
+        targets.each { name, abi ->
+            create(name) {
+                dimension 'abi'
+                ndk { abiFilters.add(abi) }
+            }
+        }
+    }
+    sourceSets {
+        main.assets.srcDir "$runtime/common/assets"
+        targets.each { name, abi ->
+            [name, 'universal'].each { flavor ->
+                getByName(flavor).assets.srcDir "$runtime/$abi/assets"
+                getByName(flavor).jniLibs.srcDir "$runtime/$abi/jniLibs"
+            }
+        }
+    }
+    packaging { jniLibs { keepDebugSymbols += ['**/*.so'] } }
+}
+
+def prepare = tasks.register('prepareColabRuntime', Exec) {
+    workingDir rootDir
+    inputs.files(rootProject.files('native.sh','pack.py','scripts/native.lock.json','requirements.lock',
+        'lib/src/main/cpp', 'lib/src/main/python','upstream/src/colab_cli','tools/kernel/jupyter_kernel_client',
+        'upstream/README.md','upstream/LICENSE','upstream/skills/colab-operator/SKILL.md','bootstrap.sh', 'tools/pure', 'tools/native', 'tools/forge',
+        'tools/tornado-6.6.1', 'tools/atomic.c', 'tools/assembly.h', 'tools/llvm-license.txt'))
+    outputs.dir runtime
+    commandLine 'python3', 'pack.py'
+}
+tasks.named('preBuild') { dependsOn prepare }

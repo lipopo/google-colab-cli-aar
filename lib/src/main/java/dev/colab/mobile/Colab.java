@@ -41,34 +41,64 @@ public final class Colab {
         for (int n; (n = in.read(buf)) != -1;) out.write(buf, 0, n);
     }
 
-    private Path install() throws IOException {
+    // The first supported device ABI may differ from the host app ABI.
+    // Read the executable selected by Android's package manager instead.
+    private static String installedAbi(String bin) throws IOException {
+        File launcher = new File(bin, "libcolab.so");
+        if (!launcher.canExecute()) {
+            throw new IOException("Missing executable " + launcher
+                    + ". Check ABI filters and set jniLibs.useLegacyPackaging = true");
+        }
+        byte[] header = new byte[20];
+        try (DataInputStream in = new DataInputStream(new FileInputStream(launcher))) {
+            in.readFully(header);
+        }
+        if (header[0] != 127 || header[1] != 'E' || header[2] != 'L'
+                || header[3] != 'F' || header[5] != 1) throw new IOException("Invalid ELF");
+        switch ((header[18] & 255) | ((header[19] & 255) << 8)) {
+            case 183: return "arm64-v8a";
+            case 40: return "armeabi-v7a";
+            case 62: return "x86_64";
+            case 3: return "x86";
+            default: throw new IOException("Unsupported Colab ABI");
+        }
+    }
+
+    private void extract(String name, Path tmp) throws IOException {
+        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(
+                app.getAssets().open("colab/" + name + ".zip")))) {
+            for (ZipEntry e; (e = zip.getNextEntry()) != null;) {
+                Path file = tmp.resolve(e.getName()).normalize();
+                if (!file.startsWith(tmp)) throw new IOException("Invalid asset");
+                Files.createDirectories(file.getParent());
+                try (OutputStream out = Files.newOutputStream(file, StandardOpenOption.CREATE_NEW)) {
+                    copy(zip, out);
+                }
+                if (file.toString().endsWith(".so")) file.toFile().setReadOnly();
+            }
+        }
+    }
+
+    private Path install(String abi) throws IOException {
         synchronized (Colab.class) {
             String hash;
             try (BufferedReader r = new BufferedReader(new InputStreamReader(
-                    app.getAssets().open("colab.sha256"), UTF_8))) {
+                    app.getAssets().open("colab/" + abi + ".sha256"), UTF_8))) {
                 hash = r.readLine();
             }
             Path base = app.getCodeCacheDir().toPath();
             Path root = base.resolve("colab-" + hash);
             if (Files.isDirectory(root)) return root;
             Path tmp = Files.createTempDirectory(base, "py-");
-            try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(
-                    app.getAssets().open("colab.zip")))) {
-                for (ZipEntry e; (e = zip.getNextEntry()) != null;) {
-                    Path file = tmp.resolve(e.getName()).normalize();
-                    if (!file.startsWith(tmp)) throw new IOException("Invalid asset");
-                    Files.createDirectories(file.getParent());
-                    try (OutputStream out = Files.newOutputStream(file)) { copy(zip, out); }
-                    if (file.toString().endsWith(".so")) file.toFile().setReadOnly();
-                }
-            }
+            extract("common", tmp);
+            extract(abi, tmp);
             return Files.move(tmp, root, StandardCopyOption.ATOMIC_MOVE);
         }
     }
 
     public Process start(Interaction ui, boolean interactive, String... argv) throws Exception {
-        Path root = install();
         String bin = app.getApplicationInfo().nativeLibraryDir;
+        Path root = install(installedAbi(bin));
         List<String> args = new ArrayList<>(Arrays.asList(bin+"/libcolab.so","-BPu","-m","mobile"));
         Collections.addAll(args, argv);
         ProcessBuilder pb = new ProcessBuilder(args).directory(workspace());

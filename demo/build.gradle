@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dev.colab.demo'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.colab.demo'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '1.1.0'
+        missingDimensionStrategy 'abi', 'universal'
+    }
+    signingConfigs {
+        debug {
+            if (rootProject.file('tools/debug.jks').exists()) {
+                storeFile rootProject.file('tools/debug.jks')
+                storePassword 'android'
+                keyAlias 'debug'
+                keyPassword 'android'
+            }
+        }
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/*.so']
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.debug }
+    }
+}
+dependencies { implementation project(':lib') }

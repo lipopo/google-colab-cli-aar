@@ -3,6 +3,7 @@
 /build/
 /dist/*
 !/dist/colab.aar
+!/dist/colab-*.aar
 !/dist/colab-demo.apk
 !/dist/colab-android-src.zip
 !/dist/SHA256SUMS
@@ -15,3 +16,7 @@ local.properties
 oauth.enc
 token.json
 application_default_credentials.json
+.gradle/
+.idea/
+**/build/
+*.iml
