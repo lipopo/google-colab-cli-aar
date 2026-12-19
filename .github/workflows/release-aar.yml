@@ -1,0 +1,33 @@
+name: Publish Android AAR
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish colab.aar
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          grep '  colab\.aar$' SHA256SUMS | sha256sum --check --strict
+          digest=$(sha256sum colab.aar | cut -d' ' -f1)
+          gh release create "$TAG" colab.aar --verify-tag \
+            --title "Google Colab CLI for Android $TAG" \
+            --notes "Android AAR for arm64-v8a (API 26+). Includes CPython and the Colab CLI.
+
+          [Integration guide](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)
+
+          SHA-256 (colab.aar)  $digest"
