@@ -2,7 +2,7 @@ name: Publish Android AAR
 
 on:
   push:
-    tags: ['v*']
+    branches: ['release/v1.0.0']
 
 permissions:
   contents: write
@@ -14,12 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/v1.0.0
           persist-credentials: false
       - name: Verify and publish colab.aar
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: v1.0.0
         run: |
           set -euo pipefail
           grep '  colab\.aar$' SHA256SUMS | sha256sum --check --strict
