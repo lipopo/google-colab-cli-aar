@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dev.colab.monitor'
+    compileSdk 35
+    testBuildType 'release'
+    defaultConfig {
+        applicationId 'dev.colab.monitor'
+        testInstrumentationRunner 'dev.colab.monitor.WidgetCheck'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        debug {
+            if (rootProject.file('tools/debug.jks').exists()) {
+                storeFile rootProject.file('tools/debug.jks')
+                storePassword 'android'
+                keyAlias 'debug'
+                keyPassword 'android'
+            }
+        }
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/*.so']
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.debug }
+    }
+}
+dependencies { implementation files('../dist/colab.aar') }

@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'colab-android'
 include ':lib', ':demo'
+include ':monitor'

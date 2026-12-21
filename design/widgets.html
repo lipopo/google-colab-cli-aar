@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Colab · 桌面卡片预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8edf3;color:#172538;font:14px Arial,"Noto Sans SC Variable","PingFang SC","Microsoft YaHei",sans-serif}main{max-width:1100px;margin:auto;padding:30px}
+header,.row,nav,.top,.host,.foot,.summary,.chip,.line{display:flex;align-items:center}header,.row,.top,.foot,.summary{justify-content:space-between}h1{font-size:24px;letter-spacing:-.7px;margin:0}nav{gap:3px;background:#d9e0e9;padding:4px;border-radius:22px}button{border:none;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:22px;padding:7px 14px}button.active{background:white;box-shadow:0 2px 5px #10233615}
+section{position:relative;isolation:isolate;overflow:hidden;margin-top:23px;border-radius:34px;padding:32px 20px 38px;display:flex;gap:32px;justify-content:center;flex-wrap:wrap;background:linear-gradient(120deg,#a9bdda,#cfdbed 55%,#a2bbdb)}
+.wall{position:absolute;inset:0;width:100%;height:100%;z-index:-1}h2{font-size:14px;font-weight:600;color:#213559;margin:0 0 14px 6px}h2 span{font-weight:400;margin-left:10px;opacity:.8}
+.card{--bg:#131d26;--fg:#f6f9fc;--dim:#acbbc9;--sub:#202f3b;--good:#74e7c3;--line:#35434e;--purple:#c0b7ff;--warn:#ffbd6f;background:var(--bg);color:var(--fg);width:348px;height:166px;padding:15px 18px;border-radius:27px;box-shadow:0 7px 18px #19305626;display:flex;flex-direction:column;justify-content:space-between;font-variant-numeric:tabular-nums}
+.light .card{--bg:#fbfdff;--fg:#132638;--dim:#536678;--sub:#eaf0f6;--good:#00735d;--line:#d3dfe9;--purple:#6055b2;--warn:#a54b00}
+.small{width:166px;padding:15px 16px}.large{height:350px}.top{height:24px;font-size:12px;color:var(--dim)}.brand{display:flex;align-items:center;gap:6px;color:var(--fg);font-size:15px;font-weight:600}.refresh{padding:3px;margin:-3px;display:flex;align-items:center;gap:7px;font-size:11px}.refresh svg{width:17px;height:17px}
+.value{font-size:37px;letter-spacing:-1.5px;font-weight:600;line-height:1.13}.value small{font-size:14px;color:var(--dim);letter-spacing:0;margin-left:5px}.small .value{font-size:34px}.dim,.foot,.label{color:var(--dim);font-size:12px}.rate{color:var(--good);font-size:13px;margin-top:4px}.foot{border-top:1px solid var(--line);padding-top:9px;font-size:11px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-right:6px}.summary>div+div{border-left:1px solid var(--line);padding-left:15px}.label{margin-bottom:4px}.num{font-size:19px;font-weight:600;line-height:24px}.num span{font-size:12px;font-weight:400}.chip{background:var(--sub);gap:6px;border-radius:12px;font-size:12px;padding:6px 10px}.gpu{color:var(--purple)}.cpu{color:var(--good)}.line{gap:6px}.host{gap:10px}.tag{width:44px;text-align:center;background:var(--sub);font-size:13px;font-weight:bold;padding:10px 0;border-radius:12px}.name{font-size:14px;font-weight:600;margin-bottom:3px}.host .dim{font-size:11px}.host>div:last-child{margin-left:auto;font-size:12px}.meter{display:flex;gap:14px;margin-top:9px}.meter>div{flex:1}.meter .row{font-size:11px;color:var(--dim)}.bar{background:var(--line);height:4px;border-radius:3px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:currentColor;border-radius:3px}.rule{border-top:1px solid var(--line);padding-top:10px;font-size:13px}.warn,.low .value{color:var(--warn)}.message{font-size:14px;line-height:1.6;color:var(--dim)}.large .message{padding:38px 0;text-align:center}.options{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:20px 4px 0;color:#42546a;font-size:13px}input{accent-color:#25446c;vertical-align:middle}.note{margin-left:auto}#status{font-size:13px;color:#465b72;margin:14px 4px}
+@media(max-width:1020px){header{flex-wrap:wrap;gap:14px}main{padding:14px}section{padding:22px 4px;gap:20px}nav{flex-wrap:wrap}button{padding:6px 9px}.note{margin:0}.card{max-width:calc(100vw - 38px)}}
+</style>
+<main><header><h1>Colab 桌面卡片</h1><nav id="states"></nav></header>
+<section><svg class="wall" viewBox="0 0 1040 460" preserveAspectRatio="none"><defs>
+<linearGradient id="a" x2=".4" y2="1"><stop stop-color="#edf4fa"/><stop offset="1" stop-color="#99b4dc"/></linearGradient>
+<linearGradient id="b" x2=".2" y2="1"><stop stop-color="#91b0da"/><stop offset="1" stop-color="#4a6ca2"/></linearGradient></defs>
+<path fill="url(#a)" d="M0 355 Q195 395 410 181 T1040 45 V460 H0Z"/><path fill="url(#b)" d="M0 390 C360 480 620 155 1040 230 V460 H0Z"/><path fill="#344f87" opacity=".42" d="M0 430 Q350 500 715 342 T1040 290 V460H0Z"/></svg>
+<article><h2>小号<span>2 × 2</span></h2><div class="card small"></div></article>
+<article><h2>中号<span>4 × 2</span></h2><div class="card medium"></div></article>
+<article><h2>大号<span>4 × 4</span></h2><div class="card large"></div></article></section>
+<div class="options"><label><input type="checkbox" id="light"> 浅色模式</label><label><input type="checkbox" checked id="metrics"> 硬件采样</label><label><input type="checkbox" id="hide"> 隐藏主机名</label><span class="note">设计预览 · 所有数据均为示例</span></div><div id="status"></div></main>
+<script>
+const $=s=>document.querySelector(s), labels=['正常','余额低','无主机','数据过期','部分失败','未登录']
+let state=0,time='14:32'
+const logo='<svg width="29" height="19" viewBox="0 0 32 20" fill="none" stroke-width="4.4"><path stroke="#ffb52c" d="M14 5a7 7 0 1 0 0 10"/><path stroke="#ff8937" d="M18 15a7 7 0 1 0 0-10L14 9"/><path stroke="#ffb52c" d="M18 11l-4 4"/></svg>'
+const refresh='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg>'
+function host(i){
+const gpu=!i,color=gpu?'gpu':'cpu',sample=$('#metrics').checked
+const bar=(title,v)=>`<div><div class="row">${title}<span>${v}%</span></div><div class="bar ${color}"><i style="width:${v}%"></i></div></div>`
+return `<div><div class="host"><div class="tag ${color}">${gpu?'T4':'CPU'}</div><div><div class="name">${$('#hide').checked?'主机 0'+(i+1):gpu?'model-train':'data-prep'}</div><div class="dim">Drive ${gpu?'已挂载':'未挂载'}</div></div><div class="${sample&&gpu?'cpu':'dim'}">${sample?(gpu?'内核忙碌':'内核空闲'):'会话活跃'}</div></div>${sample?'<div class="meter">'+bar(gpu?'GPU':'CPU',gpu?86:12)+bar('内存',gpu?62:34)+'</div>':''}</div>`
+}
+function render(){
+const low=state===1,idle=state===2,old=state===3,err=state===4,login=state===5
+document.body.className=($('#light').checked?'light ':'')+(low?'low':'')
+$('#states').innerHTML=labels.map((l,i)=>`<button class="${i===state?'active':''}" onclick="state=${i};render()">${l}</button>`).join('')
+const stamp=old?'12:08':time,bal=low?'3.20':'86.40',rate=idle?'0.00':'2.40',hours=idle?'—':low?'1.3':'36',count=err?'主机未知':idle?'暂无主机':'2 台主机'
+const value=`<div class="value">${bal}<small>CU</small></div>`
+const summary=`<div class="summary"><div><div class="label">可用余额</div>${value}</div><div><div class="label">每小时消耗</div><div class="num">${rate} <span>CU</span></div></div><div><div class="label">预计可用</div><div class="num">${hours} ${idle?'':'<span>小时</span>'}</div></div></div>`
+const flag=old?'已过期':low?'余额低':''
+document.querySelectorAll('.card').forEach((el,i)=>{
+const top=`<div class="top"><div class="brand">${logo}Colab</div><button class="refresh" aria-label="模拟刷新" onclick="sync()">${i&&!login?(flag?'<span class="warn">'+flag+'</span> ':'')+stamp+' 更新':''}${refresh}</button></div>`
+const empty=err?'主机列表获取失败':idle?'暂无活动主机':''
+el.innerHTML=top+(login?'<div class="message">登录 Google 账号<br>查看余额和主机</div><div class="rate">打开应用登录 ↗</div>':
+!i?`<div>${value}<div class="rate">${rate} CU / 小时</div></div><div class="foot"><span>${old||err?'':'<i class="dot"></i>'}${count}</span>${flag?'<span class="warn">'+flag+' '+stamp+'</span>':stamp}</div>`:
+summary+(empty?'<div class="message">'+empty+'</div>':i===1?
+`<div class="row"><span><i class="dot"></i>${count}</span><div class="line"><span class="chip"><b class="gpu">T4</b> × 1</span><span class="chip"><b class="cpu">CPU</b> × 1</span></div></div>`:
+`<div class="row rule"><b>活动主机 · 2</b><span class="dim">查看全部 ›</span></div>${host(0)}${host(1)}`))
+})
+$('#status').textContent=['预计可用时间按账号当前消耗速度计算，不代表主机剩余寿命。','余额低于提醒阈值，按当前消耗速度还可用约 1 小时 20 分钟。','消耗为零时不估算时长。','保留上次成功获取的数据，点刷新可模拟恢复。','余额仍可正常显示，主机查询失败时不显示为零台。','点卡片进入应用登录，桌面不会自动弹出授权页面。'][state]
+}
+function sync(){if(state===5)return;if(state===3||state===4)state=0;time='14:33';render();$('#status').textContent='已模拟刷新 · '+time}
+document.querySelectorAll('input').forEach(e=>e.onchange=render);render()
+</script></html>
