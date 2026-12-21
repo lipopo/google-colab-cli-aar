@@ -1,4 +1,8 @@
-# Colab Terminal for Android
+# Colab Terminal for Android 2.0.0
+
+[SDK 接入与 API 示例](SDK.md) · [1.4 至 1.9 实施计划](ROADMAP.md) · [分阶段验证](VALIDATION.md)
+
+2.0 新增原生 Notebook 编辑与执行，支持富媒体和中断。此前版本已实现结构化会话、硬件采集、可重连任务、文件续传、GitHub 与 Hugging Face 接入、环境模板和生命周期事件。原始 CLI 与 Drive 接口继续可用。
 
 [上游 google-colab-cli](https://github.com/googlecolab/google-colab-cli/tree/8ba63ff1702dc15a7ac47bf68d187ca826f1d9b7) 的 Android 封装。AAR 内置 CPython 3.12.13、原版 CLI、Google 的 Jupyter 客户端分支、Python 依赖、OpenSSH 和 Android 适配层。每条命令启动独立进程，手机无需 Termux、电脑代理或 Python 安装。代码在 Colab 运行时执行。Google 登录、Colab 后端和 WebSocket 都需要网络。
 
@@ -29,6 +33,36 @@
 3. 确认额度后用 new 创建运行时。exec 不带文件时在标准输入框输入 print(6*7) 后点 EOF。repl 可逐行发送，/quit 退出。运行时可能消耗额度，中断本地进程不会自动释放远端资源。用 sessions 核实名称，并用 stop -s 名称 停止自己创建的会话。
 4. 「导入」将 .py、.ipynb 等复制到私有工作目录，文件同名时拒绝覆盖。exec -f hello.py 可直接执行导入的脚本。download 后点「文件 / 导出」另存，edit 可编辑远端文本。
 5. logout 清除本地 OAuth 及上游处理的会话令牌，不停止远端 VM，也不会撤销 Google 账号授权。上游 --auth adc 可读取工作目录中的 application_default_credentials.json，需包含 Colab 和用户邮箱权限。ADC 文件由用户管理，logout 不会删除它，切勿把不可信凭据导入应用。
+
+Demo 顶部的「任务 / 历史」可选择机器、提交远端 Python 脚本、查看日志、取消任务及维护本机记录。「CPU 自检」会先确认，再创建临时 CPU 机器，验证环境、文件、重连、提醒和释放。可能消耗 CU，请保持应用在前台。意外退出后请用 sessions 核实 check 开头的测试机器。
+
+## Notebook
+
+1. 从顶部「Notebook」新建一个工作区文件，也可先从「导入」选择已有的 .ipynb。支持 nbformat 4，打开时不会执行文件内容。
+2. 在编辑器中用「目录」或「上一格 / 下一格」切换，添加代码或 Markdown、修改源码、预览、删除和保存。返回时可选择放弃未保存的修改。导入后编辑的是应用私有副本，通过「文件 / 导出」另存到外部。
+3. 在终端登录并准备可信的已命名会话。点「运行本格」或「运行全部」，选择机器并确认。整本运行按顺序跳过非代码格，出错即停。图像、HTML 表格、文本和异常直接在当前格下方预览。保存文件才会写回结果。
+4. 「中断」请求中断当前 Jupyter 内核，请等待回复再操作。使用独占内核，避免与其他客户端或 CLI 同时执行。已做出的远程修改无法撤销。不要运行来历不明的文件，代码可读取运行时中的凭据和已挂载的 Drive。
+5. 横向滑动顶部操作栏可找到「笔记本自检」。确认后新建可能消耗 CU 的 CPU 会话，自动验证执行、富媒体、远端保存和中断，最后释放本次机器。若应用被终止，请检查 sessions 中本次 nb 开头的会话。
+
+详见 [Notebook API](SDK.md#20-notebook)。
+
+## 持续监控
+
+在 Demo 顶栏点「监控」，选择 15 秒、30 秒、1 分钟、2 分钟或 5 分钟，点「开始监控」。首次立即查询，后续从上次查询结束时计时。点「返回」可继续运行命令。「立即刷新」可提前采样，命令执行完毕也会触发刷新。在面板或通知中点「停止监控」仅取消本机查询，已创建的会话和已挂载的 Drive 保持原状。
+
+| 数据 | 来源及含义 |
+| --- | --- |
+| 用量 | 账号的 CU 余额、每小时消耗和计费接口报告的实例数。与上游 `usage` 一致，不含单台机器的 CPU 或内存利用率。 |
+| 会话 | 从 Colab 查询当前账号的活动实例、硬件和规格。优先显示本地名称，其他实例用稳定的匿名 ID 标识。两个接口的实例数可能短暂不同。 |
+| Drive | 对每台机器通过 Jupyter 读取挂载表，并只查询个人云盘根目录的元数据。可识别默认路径及自定义路径，无需先在本机绑定。不会列出云盘文件、执行内核代码、创建实例或主动挂载。 |
+
+监控面板可选两项扩展，默认关闭。「采集硬件指标」对本机已命名的机器使用 SSH，显示 CPU、内存、磁盘、网速、内核与可用的 NVIDIA 数据。「记录历史与提醒」会记录会话变化，检查已跟踪任务并提示低余额、任务结果、掉载和会话结束。两项都开启时还会检查持续空闲 15 分钟的机器。Demo 普通监控没有自动释放规则。详见 [SDK 接入指南](SDK.md)。
+
+默认监控只在内存中保存最新一次结果，界面显示采样时间和次数。超过一个刷新间隔再加 60 秒仍未更新时会标记过期，回到前台会补查，并显示最近一次超出时限的两次更新相隔多少秒。可以先在终端执行 `snapshot`，以 JSON 查看一次结果。未登录时需主动执行 `whoami` 登录，后台查询不会弹出授权页面。
+
+若后台刷新经常中断，可从监控面板点「打开应用设置」，检查手机对该应用的后台运行限制。允许后台运行可能增加耗电。PHK110 实测即使允许通知和后台运行，ColorOS 仍会冻结应用进程，详见 [验证记录](VALIDATION.md)。在该设备上需要连续观察时，请将 Demo 保持在前台。恢复后只补查当前状态，无法还原冻结期间的状态变化。
+
+Demo 由用户启动 `dataSync` 前台服务，通知权限可选。系统休眠、厂商省电策略或进程回收可能推迟或停止刷新。移除 Demo 任务会停止服务，重启后需要手动开启。按 [Android 前台服务超时说明](https://developer.android.com/develop/background-work/services/fgs/timeout)，Android 15 及以上对目标 API 35 及以上应用的这类服务设有每 24 小时合计 6 小时的后台运行上限。监控不会主动发送保活请求，也不能保证云端实例持续运行。
 
 ## 绑定 Google Drive
 
@@ -75,6 +109,34 @@ child.getOutputStream().close();
 // 并行读取 child.getInputStream() 与 child.getErrorStream()，避免管道填满。
 // 两条流排空后调用 child.waitFor() 获取退出码。
 ```
+
+### 监控 API
+
+`cli.snapshot()` 会阻塞，放在工作线程中调用。持续订阅由 [ColabMonitor](lib/src/main/java/dev/colab/mobile/ColabMonitor.java) 管理。宿主保存返回的句柄，在不再需要时关闭。
+
+```java
+import dev.colab.mobile.ColabMonitor;
+
+// 在 Activity 中启动。render 为宿主提供的界面更新方法。
+ColabMonitor monitor = cli.monitor(60, sample ->
+    runOnUiThread(() -> render(sample)));
+
+// 按需读取或刷新
+ColabMonitor.Snapshot latest = monitor.latest(); // 首次回调前为 null
+monitor.refresh();
+
+// 在宿主结束订阅时调用
+monitor.close();
+```
+
+- 每个订阅串行采样，间隔最小 5 秒。采样中的多次 `refresh()` 合并为一次追加查询。单个采样子进程最多等待 60 秒。回调在工作线程执行。建议同一账号共享一个订阅，在退出账号之前关闭它。
+- `Snapshot.timestampMillis` 为采样完成时间。检查 `usageError` 后读取 `usage.balance`、`hourly`、`count`。仅在 `sessionsError == null` 时，空的 `sessions` 才表示无活动会话。错误包括 `AUTH_REQUIRED`、`NETWORK`、`TIMEOUT`、`RATE_LIMIT` 和 `UNAVAILABLE`，各项独立返回。
+- `Session` 包含 `id`、`name`、`variant`、`accelerator`、`shape`、`localBusy`、`drive`、`path` 和 `driveError`。没有本地记录时，名称和本机任务标记均为 null。`localBusy` 只表示本地 CLI 记录的任务，无法判断其他客户端的执行状态。
+- `MOUNTED` 表示已挂载且根目录可访问，`UNMOUNTED` 表示挂载表确认没有 Drive，`UNAVAILABLE` 表示已有挂载但未找到可用的个人云盘目录。`UNKNOWN` 表示无法确认，需检查 `driveError`。请勿据此自动重挂载。
+
+AAR 不申请通知或前台服务权限。订阅的生命周期受宿主进程限制，需要后台监控时可参考 [MonitorService](demo/src/main/java/dev/colab/demo/MonitorService.java) 和 [Demo 清单](demo/src/main/AndroidManifest.xml)。
+
+### Drive API
 
 Drive 的 Java 接口同样在工作线程调用。以下代码使用已有的 `work` 会话。
 
@@ -127,6 +189,6 @@ Gradle 原始产物位于 lib/build/outputs/aar 和 demo/build/outputs/apk/relea
 
 ## 验证记录
 
-命令覆盖率、模拟范围和真机结果见 [VALIDATION.md](VALIDATION.md)。本地可运行 python3 tests/artifacts.py 核对 AAR 和 APK 中的资产与原生库。tests/device.sh 和 tests/intel.sh 都会在打包的 Python 环境中运行 tests/check.py、tests/download.py 和 tests/commands.py，分别验证命令帮助、原始文件下载及 30 个独立命令和 3 个别名的离线行为。运行 tests/device.sh 前请解锁并授权 USB 调试。它仅使用测试目录，不读取 Demo 的登录凭据。
+命令覆盖率、模拟范围和真机结果见 [VALIDATION.md](VALIDATION.md)。使用 `python3 tests/sdk.py -v` 可在 Linux 临时目录回归远端代码、文件传输、Git 与环境模板。完成构建后可运行 `bash tests/consumer.sh`，从源码包编译文档示例和独立 AAR 消费工程。另可运行 python3 tests/artifacts.py 核对 AAR 和 APK 中的资产与原生库。tests/device.sh 和 tests/intel.sh 都会在打包的 Python 环境中运行 tests/check.py、tests/download.py 和 tests/commands.py，分别验证命令帮助、原始文件下载及 31 个独立命令和 3 个别名的离线行为。运行 tests/device.sh 前请解锁并授权 USB 调试。它仅使用测试目录，不读取 Demo 的登录凭据。
 
 在启用了 IA32 兼容的 x86_64 Linux 上，可用 `bash tests/intel.sh x86` 和 `bash tests/intel.sh x86_64` 补充测试。需要 e2fsprogs 的 debugfs、Android 11 系统镜像及约 6 GiB 临时磁盘空间。脚本只修改测试副本的 ELF 解释器路径。测试范围与已知限制见验证记录。

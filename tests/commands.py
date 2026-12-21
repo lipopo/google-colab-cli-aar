@@ -89,6 +89,154 @@ def drive_handshake(invoke, args, state):
         assert [call.args[0] for call in request.call_args_list] == ["GET", "POST", "POST", "GET"]
 
 
+def notebook_checks():
+    import threading
+    from mobile_notebook import execute
+    from colab_cli.runtime import ColabRuntime
+
+    cells = [dict(index=i,source=str(i)) for i in [1,2,4]]
+    def msg(kind, **kw):
+        return dict(header=dict(msg_type=kind), content=kw, parent_header=dict(msg_id="test"))
+    with patch("jupyter_kernel_client.KernelClient") as factory:
+        runtime = ColabRuntime("https://example.invalid","test")
+        client = factory.return_value._manager.client
+        client.execute.return_value = "test"
+        client.get_iopub_msg.side_effect = [
+            msg("execute_input",execution_count=7),
+            msg("stream",name="stdout",text="hello"),
+            msg("clear_output",wait=True),
+            msg("display_data",transient={"display_id":"x"},data={"image/jpeg":"YQ=="}),
+            msg("update_display_data",transient={"display_id":"x"},data={"text/html":"<table></table>"}),
+            msg("execute_result",data={"text/plain":"42"},execution_count=7),
+            msg("status",execution_state="idle"),
+            msg("status",execution_state="idle")]
+        client.get_shell_msg.side_effect = [
+            msg("execute_reply",status="ok",execution_count=7),
+            msg("execute_reply",status="error",ename="ValueError",evalue="bad",execution_count=8)]
+        events = []
+        assert not execute(runtime,cells,events.append,lambda:False)["interrupted"]
+        assert [e["index"] for e in events if e["event"]=="start"]==[1,2]
+        assert events[1]["count"]==7 and events[3]["wait"]
+        assert "image/jpeg" in events[4]["output"]["data"] and "transient" not in events[4]["output"]
+        assert events[5]["display"]=="x" and events[5]["event"]=="update"
+        assert events[-2]["output"]["ename"]=="ValueError" and events[-1]["failed"]
+        assert client.execute.call_count==2
+        sent = threading.Event()
+        factory.return_value.interrupt.side_effect = lambda timeout:sent.set()
+        def interrupted(source,output,timeout):
+            output(msg("status",execution_state="busy"))
+            assert sent.wait(3)
+            output(msg("error",ename="KeyboardInterrupt",evalue="",traceback=["interrupted"]))
+            return msg("execute_reply",status="error")
+        events.clear()
+        with patch.object(runtime,"_execute_streaming",side_effect=interrupted) as call:
+            assert execute(runtime,cells,events.append,lambda:True)["interrupted"]
+            call.assert_called_once()
+        assert events[1]["output"]["ename"]=="KeyboardInterrupt"
+        runtime.stop()
+    print("Notebook streams, clear, display updates, errors, stop-on-error and interrupt passed")
+
+
+def sdk_checks(state, active):
+    from mobile_sdk import dispatch, Failure
+    from mobile_monitor import sample
+    before = len(active)
+    created = dispatch(dict(op="create", name="sdk", gpu="t4", highMem=False))
+    assert created["accelerator"] == "T4" and created in dispatch(dict(op="list"))["sessions"]
+    with TestCase().assertRaisesRegex(Failure, "NAME_IN_USE"):
+        dispatch(dict(op="create", name="sdk", highMem=False))
+    with TestCase().assertRaisesRegex(Failure, "INVALID_NAME"):
+        dispatch(dict(op="create", name="../sdk", highMem=False))
+    assert len(active) == before+1
+    with patch("mobile_sdk.remote", side_effect=EOFError()), patch("requests.get", side_effect=TimeoutError()):
+        rows = sample(True)["sessions"]
+        assert all(x["metricsError"] == "UNAVAILABLE" for x in rows)
+    with patch("colab_cli.runtime.ColabRuntime") as factory:
+        dispatch(dict(op="restart", id=created["id"]))
+        factory.return_value.restart.assert_called_once()
+        factory.return_value.stop.assert_called_once()
+    state.store.remove("sdk")
+    assert dispatch(dict(op="attach", name="sdk", id=created["id"])) == created
+    dispatch(dict(op="stop", id=created["id"]))
+    other = dispatch(dict(op="create", name="sdk", highMem=False))
+    with TestCase().assertRaisesRegex(Failure, "LOST"):
+        dispatch(dict(op="stop", id=created["id"]))
+    assert state.store.get("sdk") and len(active) == before+1
+    dispatch(dict(op="stop", id=other["id"]))
+    assert len(active) == before
+
+
+def monitor_checks(invoke, state, active):
+    import requests
+    from mobile_monitor import sample
+    from urllib.parse import urlsplit
+
+    base = b"overlay / overlay rw 0 0\n"
+    table = base + b"drive /content/custom fuse.drive rw 0 0\n"
+    original = state.store.list()
+    before = state.client.assign.call_count
+    accessible = True
+
+    def get(url, **kwargs):
+        assert kwargs["allow_redirects"] is False
+        path = urlsplit(url).path
+        response = Mock(status_code=200)
+        if path == "/api/contents/proc/self/mounts":
+            response.json.return_value = dict(type="file", format="base64",
+                                              content=base64.b64encode(table).decode())
+        else:
+            assert path in ("/api/contents/content/custom/MyDrive", "/api/contents/content/custom/My%20Drive")
+            assert kwargs["params"]["content"] == "0"
+            if not accessible:
+                raise requests.HTTPError(response=Mock(status_code=404))
+            response.json.return_value = dict(type="directory")
+        return response
+
+    with patch("requests.get", side_effect=get) as http:
+        payload = invoke("snapshot")
+        result = json.loads(payload)
+        assert len(result["sessions"]) == 3 and result["usage"]["balance"] == 12.5
+        assert all(s["drive"] == "MOUNTED" and s["path"] == "/content/custom" for s in result["sessions"])
+        assert not any(endpoint in payload for endpoint in active)
+        assert "token" not in payload and "example.invalid" not in payload
+        ids = [s["id"] for s in result["sessions"]]
+        assert len(set(ids)) == 3
+        with patch("mobile_sdk.hardware",return_value={"cores":2}) as hardware:
+            selected = json.loads(invoke("snapshot","--metrics","--only="+ids[0]))
+            row, = selected["sessions"]
+            assert row["metrics"]["cores"]==2 and row["id"]==ids[0]
+            hardware.assert_called_once()
+        accessible = False
+        assert all(s["drive"] == "UNAVAILABLE" for s in sample()["sessions"])
+        with patch.object(state.store, "list", side_effect=ValueError()):
+            remote = sample()
+            assert remote["sessionsError"] is None and len(remote["sessions"]) == 3
+            assert all(s["name"] is None and s["busy"] is None for s in remote["sessions"])
+        http.side_effect = requests.HTTPError(response=Mock(status_code=429))
+        assert all(s["driveError"] == "RATE_LIMIT" for s in sample()["sessions"])
+        http.side_effect = get
+        table = base
+        result = sample()
+        assert [s["id"] for s in result["sessions"]] == ids
+        assert all(s["drive"] == "UNMOUNTED" for s in result["sessions"])
+        table = b""
+        assert all(s["drive"] == "UNKNOWN" for s in sample()["sessions"])
+        http.side_effect = requests.Timeout("sensitive URL")
+        state.client.get_consumption_user_info.side_effect = requests.ConnectionError()
+        result = sample()
+        assert result["usageError"] == "NETWORK" and result["sessionsError"] is None
+        assert all(s["driveError"] == "TIMEOUT" for s in result["sessions"])
+        state.client.get_consumption_user_info.side_effect = None
+        with patch.object(state.client, "list_assignments", side_effect=requests.Timeout()):
+            result = sample()
+            assert result["usage"] and result["sessionsError"] == "TIMEOUT"
+        with patch.object(state.client, "list_assignments", return_value=[]):
+            result = sample()
+            assert not result["sessions"] and result["sessionsError"] is None
+        assert state.store.list() == original and state.client.assign.call_count == before
+    print("Monitor: usage, sessions, Drive states and partial errors passed")
+
+
 def exercise():
     import mobile
     import nbformat
@@ -199,6 +347,8 @@ def exercise():
     invoke("sessions", expect="cpu")
     invoke("status", "-s", "gpu", expect="T4")
     invoke("status", "-s", "tpu", expect="IDLE")
+    monitor_checks(invoke, state, active)
+    sdk_checks(state, active)
     session = state.store.get("cpu")
     session.token_expires_at = None
     state.store.add(session)
@@ -298,6 +448,7 @@ def exercise():
     registered = {c.name or c.callback.__name__.replace("_", "-") for c in cli.app.registered_commands}
     assert seen == registered, registered.symmetric_difference(seen)
     streaming()
+    notebook_checks()
     print(f"Offline contracts passed: {len(seen)} entries, "
           f"{len(set(c.callback for c in cli.app.registered_commands))} distinct commands")
 

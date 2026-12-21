@@ -61,8 +61,8 @@ def shared():
         add(z, "packages/jupyter_kernel_client/LICENSE", (TOOLS / "kernel/LICENSE").read_bytes())
         add(z, "packages/google_colab_cli-0.7.1+8ba63ff.dist-info/METADATA",
             b"Metadata-Version: 2.1\nName: google-colab-cli\nVersion: 0.7.1+8ba63ff\n")
-        add(z, "packages/mobile.py", Path("lib/src/main/python/mobile.py").read_bytes())
-        add(z, "packages/mobile_drive.py", Path("lib/src/main/python/mobile_drive.py").read_bytes())
+        for module in sorted(Path("lib/src/main/python").glob("mobile*.py")):
+            add(z, "packages/" + module.name, module.read_bytes())
         std = python_root(ABIS[0]) / STDLIB
         for file in sorted(std.rglob("*")):
             rel = file.relative_to(std)

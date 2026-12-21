@@ -42,11 +42,18 @@ def check_elf(abi, blobs):
 
 def check():
     with zipfile.ZipFile(DIST / "colab.aar") as universal, zipfile.ZipFile(DIST / "colab-demo.apk") as apk:
+        with zipfile.ZipFile(io.BytesIO(universal.read("classes.jar"))) as jar:
+            classes = {n:jar.read(n) for n in jar.namelist() if n.endswith(".class")}
+            for name in ("Colab","ColabMonitor","Drive","Session","SessionManager","RuntimeMetrics",
+                         "RemoteFiles","Jobs","Job","Environment","Templates","GitHub","HuggingFace",
+                         "Notebook","RuntimeManager","RuntimeHistory"):
+                assert f"dev/colab/mobile/{name}.class" in classes, name
+            assert b"2.0.0" in classes["dev/colab/mobile/Colab.class"]
         common = universal.read("assets/colab/common.zip")
         with zipfile.ZipFile(io.BytesIO(common)) as shared:
             assert shared.testzip() is None
-            assert shared.read("packages/mobile.py") == Path("lib/src/main/python/mobile.py").read_bytes()
-            assert shared.read("packages/mobile_drive.py") == Path("lib/src/main/python/mobile_drive.py").read_bytes()
+            for module in Path("lib/src/main/python").glob("mobile*.py"):
+                assert shared.read("packages/" + module.name) == module.read_bytes(), module.name
             assert "packages/colab_cli/oauth_config.json" in shared.namelist()
             assert not any(n.endswith(".so") for n in shared.namelist())
         for name in universal.namelist():
@@ -54,6 +61,8 @@ def check():
                 assert universal.read(name) == apk.read(name.replace("jni/", "lib/")), name
         for abi in MACHINES:
             with zipfile.ZipFile(DIST / f"colab-{abi}.aar") as aar:
+                with zipfile.ZipFile(io.BytesIO(aar.read("classes.jar"))) as jar:
+                    assert classes == {n:jar.read(n) for n in jar.namelist() if n.endswith(".class")}, abi
                 expected = {f"assets/colab/{n}" for n in ("common.zip", abi+".zip", abi+".sha256")}
                 assert {n for n in aar.namelist() if n.startswith("assets/") and not n.endswith("/")} == expected
                 assert {n.split("/")[1] for n in aar.namelist() if n.startswith("jni/") and n.endswith(".so")} == {abi}

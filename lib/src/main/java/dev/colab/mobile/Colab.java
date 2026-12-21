@@ -17,6 +17,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Call start on a worker thread. Drain both process streams and close stdin at EOF. */
 public final class Colab {
+    public static final String SDK_VERSION = "2.0.0";
     public interface Interaction {
         // Called on a worker thread. Return null on cancellation.
         String authorize(String url) throws Exception;
@@ -30,9 +31,11 @@ public final class Colab {
 
     private final Context app;
     private final File home;
+    final LocalStore store;
     public Colab(Context context) {
         app = context.getApplicationContext();
         home = new File(app.getNoBackupFilesDir(), "colab");
+        store = new LocalStore(home);
     }
 
     public File workspace() {
@@ -105,7 +108,34 @@ public final class Colab {
         return launch(ui, interactive, false, argv);
     }
 
+    public RuntimeHistory history() { return new RuntimeHistory(store); }
+
+    public Templates templates() { return new Templates(store); }
+
+    public SessionManager sessions() { return new SessionManager(this); }
+
     public Drive drive(Interaction ui) { return new Drive(this, ui, "/content/drive"); }
+
+    /** Blocking, non-interactive sample. Call on a worker thread. */
+    public ColabMonitor.Snapshot snapshot() { return snapshot(false); }
+
+    public ColabMonitor.Snapshot snapshot(boolean metrics) {
+        try (ColabMonitor monitor = new ColabMonitor(this, 60, ignored -> {}, metrics)) {
+            return monitor.read();
+        }
+    }
+
+    /** Sample immediately, then after each interval. Keep and close the returned handle. */
+    public ColabMonitor monitor(long intervalSeconds, ColabMonitor.Listener listener) {
+        return monitor(intervalSeconds, false, listener);
+    }
+
+    /** Hardware sampling runs independent SSH probes only for locally named sessions. */
+    public ColabMonitor monitor(long intervalSeconds, boolean metrics, ColabMonitor.Listener listener) {
+        ColabMonitor monitor = new ColabMonitor(this, intervalSeconds, listener, metrics);
+        monitor.refresh();
+        return monitor;
+    }
 
     Process launch(Interaction ui, boolean interactive, boolean mergeStreams, String... argv) throws Exception {
         String bin = app.getApplicationInfo().nativeLibraryDir;

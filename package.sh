@@ -2,7 +2,7 @@
 set -euo pipefail
 source_zip="$PWD/dist/colab-android-src.zip"
 tmp=$(mktemp -d "$PWD/build/sources-XXXXXX")
-zip -q -r "$tmp/src.zip" README.md VALIDATION.md *.sh *.py requirements.* .gitignore \
+zip -q -r "$tmp/src.zip" README.md VALIDATION.md ROADMAP.md SDK.md RELEASE.md *.sh *.py requirements.* .gitignore \
   *.gradle gradle.properties gradlew gradlew.bat gradle scripts lib/build.gradle lib/src \
   demo/build.gradle demo/src tests .github -x '*__pycache__*'
 mv "$tmp/src.zip" "$source_zip"

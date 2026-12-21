@@ -18,6 +18,9 @@ jobs:
         run: |
           (cd dist && sha256sum --check --strict SHA256SUMS)
           python3 tests/artifacts.py
+          python3 tests/sdk.py -v
+          unzip -tq dist/colab-android-src.zip
+          grep -F "versionName '${GITHUB_REF_NAME#v}'" demo/build.gradle
       - name: Publish universal and single-ABI libraries
         working-directory: dist
         env:
@@ -26,8 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -E "  colab(-[a-z0-9_-]+)?[.]aar$" SHA256SUMS > SHA256SUMS.aar
-          gh release create "$TAG" colab.aar colab-{arm64-v8a,armeabi-v7a,x86,x86_64}.aar SHA256SUMS.aar \
+          gh release create "$TAG" colab.aar colab-{arm64-v8a,armeabi-v7a,x86,x86_64}.aar \
+            colab-demo.apk colab-android-src.zip SHA256SUMS SHA256SUMS.aar \
             --verify-tag --title "Google Colab CLI for Android $TAG" \
-            --notes "Use colab.aar for all four Android ABIs or select one ABI-specific AAR. Minimum API 26.
-
-          [Integration guide](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)"
+            --notes-file ../RELEASE.md

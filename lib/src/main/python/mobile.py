@@ -160,7 +160,12 @@ def main():
             args += ["-i", str(path)]
         return args
     ssh._ssh_base_args = ssh_args
+    if sys.argv[1:] in (["_sdk"], ["_sdk_proxy"]):
+        import mobile_sdk
+        sys.exit(mobile_sdk.run(sys.argv[1] == "_sdk_proxy"))
     import mobile_drive
+    import mobile_monitor
+    cli.app.command()(mobile_monitor.snapshot)
     mobile_drive.register(cli.app, lambda action, value: android(action, value))
     sys.argv[0] = "colab"
     cli.main()
