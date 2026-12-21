@@ -30,6 +30,27 @@
 4. 「导入」将 .py、.ipynb 等复制到私有工作目录，文件同名时拒绝覆盖。exec -f hello.py 可直接执行导入的脚本。download 后点「文件 / 导出」另存，edit 可编辑远端文本。
 5. logout 清除本地 OAuth 及上游处理的会话令牌，不停止远端 VM，也不会撤销 Google 账号授权。上游 --auth adc 可读取工作目录中的 application_default_credentials.json，需包含 Colab 和用户邮箱权限。ADC 文件由用户管理，logout 不会删除它，切勿把不可信凭据导入应用。
 
+## 绑定 Google Drive
+
+Demo 点「绑定 Google Drive」，选择可信会话。没有本机可用的会话时可确认创建默认 CPU 会话，可能消耗额度。若 Google 要求授权，请在浏览器使用 Colab 登录时的账号授权，回到 Demo 点「已授权，继续」。应用会检查云端 Drive 文件系统和个人云盘目录。重复绑定已挂载目录会直接验证状态。
+
+从 1.2.1 起，应用先检查挂载点并关闭本次检查的 Jupyter 连接，再等待浏览器授权。Google 确认已向当前运行时传递授权后，应用重新连接同一个内核执行挂载。等待浏览器确认期间没有挂起的内核命令。如果挂载或卸载时连接断开，应用会重新查询一次状态，避免重复执行操作。重挂载过程中断线时，即使仍能看到原挂载点，也无法证明重挂载完成，此时会报告错误。
+
+「Drive 管理」提供检查、重新挂载和同步卸载。挂载后，运行时内的代码可以读写云盘。请只使用可信代码。卸载会同步待写入的更改，不会撤销账号授权或停止运行时。重新挂载会先同步卸载，若重新授权失败，Drive 可能保持未挂载。挂载仅在当前云端运行时有效。使用完可执行 `stop -s 会话名` 释放运行时。
+
+以下命令均为 Android 扩展，原版 `drivemount` 命令仍可使用。
+
+```sh
+drive mount                 # 交互选择，无会话时先确认
+drive create -s work        # 显式创建新的 CPU 会话并挂载
+drive status -s work        # 退出码 0 已挂载，3 未挂载，其他值表示错误
+drive unmount -s work
+drive mount -s work --path /content/files
+drive remount -s work --path /content/files
+```
+
+默认挂载点为 `/content/drive`。自定义路径必须在 `/content` 下，各段以英文字母、数字、下划线或短横线开头，后续也可以使用点。管理时使用相同路径。已有其他挂载点时操作会失败，避免影响已有挂载。绑定失败后仅尝试释放本次自动创建的会话。若强制中断、网络异常或应用被回收，请用 `sessions` 检查是否有遗留会话。
+
 ## 接入 AAR
 
 把 dist/colab.aar 放入 Android 工程 app/libs。在 app/build.gradle.kts 中加入以下内容。宿主需合并 AAR 的 INTERNET 权限。打包后必须将 JNI 库解压到 nativeLibraryDir，使独立进程可执行。若宿主已有 libc++_shared.so，请核对 ABI 和版本兼容性。
@@ -54,6 +75,18 @@ child.getOutputStream().close();
 // 并行读取 child.getInputStream() 与 child.getErrorStream()，避免管道填满。
 // 两条流排空后调用 child.waitFor() 获取退出码。
 ```
+
+Drive 的 Java 接口同样在工作线程调用。以下代码使用已有的 `work` 会话。
+
+```java
+Drive drive = cli.drive(ui);
+drive.mount("work");
+boolean mounted = drive.isMounted("work");
+// 在这里使用云盘。按需调用 drive.remount("work")。
+drive.unmount("work");
+```
+
+可用 `drive.createAndMount("fresh")` 新建 CPU 会话并挂载，或 `drive.at("/content/files")` 获取指定挂载路径的接口。调用失败抛出异常，只有明确未挂载时 `isMounted` 才返回 false。宿主实现 `Colab.Interaction.authorizeDrive(url)`，在浏览器打开授权地址，等待用户确认后返回 true，取消返回 false。使用无会话名的交互命令时，`selectDriveSession(action, sessions)` 返回所选会话下标，返回 -1 取消。列表为空时仅在用户同意创建 CPU 会话后返回 0。两个新增回调默认均取消。示例见 Demo 的 MainActivity。
 
 start 的参数依次为交互回调、是否使用逐行 REPL 和命令参数数组。通过进程标准输入写入脚本或回复提示。授权码使用独立的同 UID 本地套接字传输，不占用脚本标准输入。authorize 在工作线程等待用户返回授权码，取消返回 null。browse 处理 HTTPS 地址，edit 在应用缓存中修改临时文件。OAuth 令牌由 Android Keystore 中的 AES 密钥以 GCM 模式加密，密文保存在 noBackupFilesDir。工作文件、ADC、上游会话元数据及历史记录均属于应用私有数据，不享受相同的逐文件加密。宿主只应执行受信任的命令，避免记录授权码或敏感输出。
 
@@ -88,12 +121,12 @@ Gradle 原始产物位于 lib/build/outputs/aar 和 demo/build/outputs/apk/relea
 ## 已知边界
 
 - CLI 版本标签 0.7.1+8ba63ff 标识本次源码快照。上游 pyproject 声明 jupyter-kernel-client 0.9.0，但 uv.lock 固定的 Google 分支 f18e982 报告 0.8.0，本项目采用锁文件提交。
-- Demo 是文本控制台，支持逐行 REPL 和 SSH 输入，不提供完整终端模拟、全屏程序或桌面快捷键。首次 SSH 默认生成应用私有 Ed25519 身份。SSH 继承上游代理及主机密钥策略。
+- Demo 是文本控制台，支持逐行 REPL 和 SSH 输入，不提供完整终端模拟、全屏程序或桌面快捷键。上游 exec、run 和 repl 关闭了内核 stdin，提交的 Python 代码不能通过 input() 继续提问。首次 SSH 默认生成应用私有 Ed25519 身份。SSH 继承上游代理及主机密钥策略。
 - update 可检查更新。Android 不支持桌面版 update --install 自更新，升级需重建并安装新 APK。后台自动更新检查已关闭。
 - Google 授权、账号配额、远端运行时、Drive、SSH 和实际文件传输需要在线验证。手机熄屏或应用被回收时，命令可能中断。
 
 ## 验证记录
 
-真机结果见 [VALIDATION.md](VALIDATION.md)。本地可运行 python3 tests/artifacts.py 核对 AAR 和 APK 中的资产与原生库。tests/device.sh 还会从打包的 Python 环境运行 tests/check.py 和 tests/download.py，分别验证命令帮助与原始文件下载适配。首次使用脚本需要解锁并授权 USB 调试。它仅使用测试目录，不读取 Demo 的登录凭据。
+命令覆盖率、模拟范围和真机结果见 [VALIDATION.md](VALIDATION.md)。本地可运行 python3 tests/artifacts.py 核对 AAR 和 APK 中的资产与原生库。tests/device.sh 和 tests/intel.sh 都会在打包的 Python 环境中运行 tests/check.py、tests/download.py 和 tests/commands.py，分别验证命令帮助、原始文件下载及 30 个独立命令和 3 个别名的离线行为。运行 tests/device.sh 前请解锁并授权 USB 调试。它仅使用测试目录，不读取 Demo 的登录凭据。
 
 在启用了 IA32 兼容的 x86_64 Linux 上，可用 `bash tests/intel.sh x86` 和 `bash tests/intel.sh x86_64` 补充测试。需要 e2fsprogs 的 debugfs、Android 11 系统镜像及约 6 GiB 临时磁盘空间。脚本只修改测试副本的 ELF 解释器路径。测试范围与已知限制见验证记录。

@@ -3,6 +3,7 @@ package dev.colab.mobile;
 import android.content.Context;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
+import org.json.JSONArray;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import java.io.*;
@@ -21,6 +22,10 @@ public final class Colab {
         String authorize(String url) throws Exception;
         boolean browse(String url) throws Exception;
         void edit(File file) throws Exception;
+        /** Open the supplied Google URL and wait for explicit user confirmation. */
+        default boolean authorizeDrive(String url) throws Exception { return false; }
+        /** Return an index or -1 to cancel. With no sessions, 0 approves creating a CPU VM. */
+        default int selectDriveSession(String action, String[] sessions) throws Exception { return -1; }
     }
 
     private final Context app;
@@ -97,11 +102,17 @@ public final class Colab {
     }
 
     public Process start(Interaction ui, boolean interactive, String... argv) throws Exception {
+        return launch(ui, interactive, false, argv);
+    }
+
+    public Drive drive(Interaction ui) { return new Drive(this, ui, "/content/drive"); }
+
+    Process launch(Interaction ui, boolean interactive, boolean mergeStreams, String... argv) throws Exception {
         String bin = app.getApplicationInfo().nativeLibraryDir;
         Path root = install(installedAbi(bin));
         List<String> args = new ArrayList<>(Arrays.asList(bin+"/libcolab.so","-BPu","-m","mobile"));
         Collections.addAll(args, argv);
-        ProcessBuilder pb = new ProcessBuilder(args).directory(workspace());
+        ProcessBuilder pb = new ProcessBuilder(args).directory(workspace()).redirectErrorStream(mergeStreams);
         Map<String,String> env = pb.environment();
         env.put("HOME", home.toString());
         env.put("TMPDIR", app.getCacheDir().toString());
@@ -151,6 +162,13 @@ public final class Colab {
     private String handle(Interaction ui, String op, String value) throws Exception {
         switch (op) {
             case "oauth": return ui.authorize(value);
+            case "drive-consent": return ui.authorizeDrive(value) ? "ok" : "cancel";
+            case "drive-select":
+                JSONArray request = new JSONArray(value);
+                JSONArray names = request.getJSONArray(1);
+                String[] sessions = new String[names.length()];
+                for (int i=0; i<sessions.length; i++) sessions[i] = names.getString(i);
+                return Integer.toString(ui.selectDriveSession(request.getString(0), sessions));
             case "browse": return ui.browse(value) ? "ok" : "";
             case "edit":
                 File file = new File(value).getCanonicalFile();

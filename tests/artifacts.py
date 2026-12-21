@@ -46,6 +46,7 @@ def check():
         with zipfile.ZipFile(io.BytesIO(common)) as shared:
             assert shared.testzip() is None
             assert shared.read("packages/mobile.py") == Path("lib/src/main/python/mobile.py").read_bytes()
+            assert shared.read("packages/mobile_drive.py") == Path("lib/src/main/python/mobile_drive.py").read_bytes()
             assert "packages/colab_cli/oauth_config.json" in shared.namelist()
             assert not any(n.endswith(".so") for n in shared.namelist())
         for name in universal.namelist():

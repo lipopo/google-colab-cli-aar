@@ -36,7 +36,7 @@ unzip -qo "dist/colab-$abi.aar" -d "$root"
 unzip -qo "$root/assets/colab/common.zip" -d "$root"
 unzip -qo "$root/assets/colab/$abi.zip" -d "$root"
 ln -sf "$sys/linker$suffix" "$root/linker$suffix"
-cp tests/check.py tests/download.py "$root/"
+cp tests/check.py tests/download.py tests/commands.py tests/drive.py "$root/"
 cd "$root"
 for exe in "jni/$abi/libcolab.so" "jni/$abi/libssh.so";do
  python3 - "$exe" <<'END'
@@ -54,4 +54,5 @@ export LD_LIBRARY_PATH="$root/jni/$abi:$root/ssh:$sys/lib$suffix/bionic:$sys/lib
 "$root/jni/$abi/libcolab.so" -BP -m mobile version
 "$root/jni/$abi/libcolab.so" -BP check.py
 "$root/jni/$abi/libcolab.so" -BP download.py
+"$root/jni/$abi/libcolab.so" -BP commands.py
 "$root/jni/$abi/libssh.so" -V

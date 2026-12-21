@@ -160,6 +160,8 @@ def main():
             args += ["-i", str(path)]
         return args
     ssh._ssh_base_args = ssh_args
+    import mobile_drive
+    mobile_drive.register(cli.app, lambda action, value: android(action, value))
     sys.argv[0] = "colab"
     cli.main()
 

@@ -44,6 +44,22 @@ public class DeviceTest extends ContextWrapper implements Colab.Interaction {
         Process p=cli.start(this,false,"version");
         drain(p);
         if(p.waitFor()!=0)throw new AssertionError("version");
+        p=cli.start(this,false,"drive","--help");
+        drain(p);
+        if(p.waitFor()!=0)throw new AssertionError("drive help");
+        try {
+            cli.drive(this).isMounted("missing-session");
+            throw new AssertionError("a missing runtime is not an unmounted Drive");
+        } catch(IOException expected) {
+            if(!expected.getMessage().contains("not found"))throw expected;
+        }
+        try {
+            cli.drive(this).at("/content/../tmp").createAndMount("invalid");
+            throw new AssertionError("invalid mount path");
+        } catch(IOException expected) {
+            if(!expected.getMessage().contains("/content"))throw expected;
+        }
+        System.out.println("Drive SDK error handling passed");
         Method token=Colab.class.getDeclaredMethod("token",String.class,String.class);
         token.setAccessible(true);
         token.invoke(cli,"save","synthetic-sample");

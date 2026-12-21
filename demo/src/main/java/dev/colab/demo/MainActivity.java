@@ -91,12 +91,14 @@ public class MainActivity extends Activity implements Colab.Interaction {
         page.addView(header);
         HorizontalScrollView tools=new HorizontalScrollView(this);
         LinearLayout shortcuts=row(false);
-        String[][] items={{"登录 / 账号","whoami"},{"会话","sessions"},{"帮助","--help"},
+        String[][] items={{"登录 / 账号","whoami"},{"绑定 Google Drive","drive mount"},
+                          {"会话","sessions"},{"帮助","--help"},
                           {"用量","usage"},{"版本","version"},{"退出登录","logout"}};
         for(String[] shortcut:items) {
             String item=shortcut[0],cmd=shortcut[1];
             add(shortcuts,button(item,()->{if(!busy){command.setText(cmd); execute();}}),0);
         }
+        shortcuts.addView(button("Drive 管理",this::driveMenu),2);
         tools.addView(shortcuts);
         page.addView(tools);
         scroll=new ScrollView(this);
@@ -118,7 +120,13 @@ public class MainActivity extends Activity implements Colab.Interaction {
         run=button("运行",this::execute);
         style(run,BLUE); run.setTextColor(WHITE);
         add(line,run,0);
-        cancel=button("中断",()->{Process p=current;if(p!=null)p.destroyForcibly();});
+        cancel=button("中断",()->{
+            Process p=current;
+            if(p!=null) {
+                p.destroyForcibly();
+                print("本地进程已中断，请用 sessions 检查云端会话。\n");
+            }
+        });
         cancel.setVisibility(View.GONE);
         add(line,cancel,0);
         page.addView(line);
@@ -202,6 +210,64 @@ public class MainActivity extends Activity implements Colab.Interaction {
         if(!"https".equals(uri.getScheme()))return false;
         try {startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));return true;}
         catch(ActivityNotFoundException ex){return false;}
+    }
+
+    private void driveMenu() {
+        if(busy)return;
+        String[] actions={"status","remount","unmount"};
+        new AlertDialog.Builder(this).setTitle("Google Drive")
+            .setItems(new String[]{"检查挂载状态","重新挂载","同步并卸载"},(dialog,index)->{
+                command.setText("drive "+actions[index]);
+                execute();
+            }).show();
+    }
+
+    @Override public int selectDriveSession(String action,String[] names) throws Exception {
+        CompletableFuture<Integer> answer=new CompletableFuture<>();
+        runOnUiThread(()->{
+            if(isDestroyed() || isFinishing()){answer.complete(-1);return;}
+            String title="status".equals(action)?"检查挂载状态":
+                         "unmount".equals(action)?"同步并卸载":
+                         "remount".equals(action)?"重新挂载":"绑定 Google Drive";
+            String warning="仅选择可信会话。挂载后，运行时中的代码可读写你的云盘。";
+            AlertDialog.Builder dialog=new AlertDialog.Builder(this)
+                .setTitle(title).setNegativeButton("取消",null)
+                .setOnDismissListener(d->answer.complete(-1));
+            if(names.length==0){
+                dialog.setMessage("本机没有可用会话。创建 CPU 会话可能消耗额度，使用完请运行 stop 释放。\n\n"+warning)
+                    .setPositiveButton("创建并绑定",(d,w)->answer.complete(0));
+            }else{
+                String[] choices=names.clone();
+                for(int i=0;i<choices.length;i++)choices[i]=title+" · "+choices[i];
+                if("mount".equals(action)||"remount".equals(action))
+                    dialog.setTitle(warning);
+                dialog.setItems(choices,(d,i)->answer.complete(i));
+            }
+            AlertDialog shown=dialog.show();
+            answer.whenComplete((result,error)->runOnUiThread(shown::dismiss));
+        });
+        try {return answer.get();}
+        finally {answer.complete(-1);}
+    }
+
+    @Override public boolean authorizeDrive(String url) throws Exception {
+        CompletableFuture<Boolean> answer=new CompletableFuture<>();
+        runOnUiThread(()->{
+            if(isDestroyed() || isFinishing()){answer.complete(false);return;}
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("授权 Google Drive")
+                .setMessage("在浏览器中使用 Colab 登录时的账号授权。完成后返回并确认，应用将检查云端挂载状态。")
+                .setNegativeButton("取消",null)
+                .setPositiveButton("已授权，继续",(d,w)->answer.complete(true))
+                .setNeutralButton("打开浏览器",null).create();
+            dialog.setOnDismissListener(d->answer.complete(false));
+            dialog.show();
+            answer.whenComplete((result,error)->runOnUiThread(dialog::dismiss));
+            dialog.getButton(-3).setOnClickListener(v->browse(url));
+            if(!browse(url))Toast.makeText(this,"无法打开浏览器，请重试或取消",Toast.LENGTH_LONG).show();
+        });
+        try {return answer.get(210,TimeUnit.SECONDS);}
+        catch(TimeoutException timeout){return false;}
+        finally {answer.complete(false);}
     }
 
     @Override public String authorize(String url) throws Exception {
