@@ -5,6 +5,7 @@
 !/dist/colab.aar
 !/dist/colab-*.aar
 !/dist/colab-demo.apk
+!/dist/colab-monitor.apk
 !/dist/colab-android-src.zip
 !/dist/SHA256SUMS
 __pycache__/

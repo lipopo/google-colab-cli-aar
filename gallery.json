@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "release": "v2.1.0",
+  "language": "zh-CN",
+  "repository": "https://github.com/lipopo/google-colab-cli-aar",
+  "releaseUrl": "https://github.com/lipopo/google-colab-cli-aar/releases/tag/v2.1.0",
+  "assetBaseUrl": "https://raw.githubusercontent.com/lipopo/google-colab-cli-aar/v2.1.0/",
+  "checksumUrl": "https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/SHA256SUMS",
+  "platform": {
+    "name": "Android",
+    "minSdk": 26,
+    "targetSdk": 35,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ]
+  },
+  "sdk": {
+    "version": "2.0.0",
+    "aar": "https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab.aar",
+    "guide": "SDK.md"
+  },
+  "apps": [
+    {
+      "id": "dev.colab.monitor",
+      "name": "Colab Monitor",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "module": "monitor",
+      "description": "在 Android 桌面查看 Colab 余额、消耗趋势和活动主机。点击卡片可进入应用查看会话详情。",
+      "features": [
+        "Google OAuth 登录",
+        "本地六小时消耗趋势",
+        "Drive 挂载状态",
+        "可选 SSH 硬件采样",
+        "低余额提示",
+        "主机名称隐藏"
+      ],
+      "apk": "https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-monitor.apk",
+      "source": "https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-monitor-src.zip",
+      "guide": "monitor/README.md",
+      "icon": "monitor/src/main/res/drawable/logo.xml",
+      "refresh": {
+        "intervalMinutes": [
+          15,
+          30,
+          60,
+          120
+        ],
+        "defaultMinutes": 30,
+        "manual": true,
+        "staleGraceMinutes": 1,
+        "policy": "已登录并添加卡片后由 JobScheduler 调度，系统省电可能导致延迟。"
+      },
+      "privacy": "登录独立于 Terminal。趋势和最近一次主机快照保存在应用私有目录，退出登录时清除。",
+      "widgets": [
+        {
+          "id": "small",
+          "columns": 2,
+          "rows": 2,
+          "title": "余额速览",
+          "fields": [
+            "余额",
+            "每小时消耗",
+            "主机数",
+            "更新时间"
+          ],
+          "preview": "monitor/src/main/res/drawable-xxhdpi/small_preview.png",
+          "charts": [
+            "consumption"
+          ]
+        },
+        {
+          "id": "medium",
+          "columns": 4,
+          "rows": 2,
+          "title": "用量概览",
+          "fields": [
+            "余额",
+            "每小时消耗",
+            "预计可用时长",
+            "主机数",
+            "机型分布",
+            "更新时间"
+          ],
+          "preview": "monitor/src/main/res/drawable-xxhdpi/medium_preview.png",
+          "charts": [
+            "consumption"
+          ]
+        },
+        {
+          "id": "large",
+          "columns": 4,
+          "rows": 4,
+          "title": "主机监控",
+          "fields": [
+            "余额",
+            "每小时消耗",
+            "预计可用时长",
+            "主机数",
+            "前两台主机",
+            "Drive 状态",
+            "可选硬件指标",
+            "更新时间"
+          ],
+          "preview": "monitor/src/main/res/drawable-xxhdpi/large_preview.png",
+          "charts": [
+            "consumption",
+            "resources"
+          ]
+        }
+      ],
+      "design": {
+        "previewData": "卡片预览和交互稿使用合成数据。",
+        "prototype": "design/amber.html",
+        "overview": "design/amber.png",
+        "lowBalancePreview": "design/amber-low.png",
+        "lowBalance": {
+          "defaultCU": 10,
+          "choicesCU": [
+            0,
+            5,
+            10,
+            20,
+            50,
+            100
+          ],
+          "disabledValue": 0,
+          "style": "橙色描边、橙色余额和文字标签"
+        },
+        "archive": "https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-gallery.zip",
+        "palette": {
+          "accent": "#E06D00",
+          "tint": "#FFF3E6",
+          "text": "#5A5A66",
+          "muted": "#8E8E99",
+          "divider": "#E5E6EB",
+          "background": "#F7F8FA",
+          "surface": "#FFFFFF"
+        },
+        "cornerRadius": 25,
+        "charts": [
+          {
+            "id": "consumption",
+            "type": "area-line",
+            "title": "近 6 小时 CU 消耗速率",
+            "source": "ColabMonitor.Snapshot.usage.hourly",
+            "unit": "CU/h",
+            "windowMinutes": 360,
+            "maxSamplesPerMinute": 1,
+            "x": "采样时间，左旧右新",
+            "y": "零起点，按窗口内峰值缩放",
+            "stroke": "accent",
+            "fill": "从橙色到透明的垂直渐变",
+            "lastPoint": "圆点和半透明外圈",
+            "gaps": "相邻点间隔达到刷新间隔的两倍加两分钟时断开，少于两个点时提示记录状态。",
+            "staleStroke": "muted"
+          },
+          {
+            "id": "resources",
+            "type": "horizontal-bar",
+            "title": "主机资源占用",
+            "source": "ColabMonitor.Session.metrics",
+            "requires": "启用 SSH 采样并在本应用为主机命名",
+            "domain": [
+              0,
+              100
+            ],
+            "unit": "%",
+            "series": [
+              {
+                "label": "GPU 或 CPU",
+                "field": "gpus[0].percent ?? cpuPercent",
+                "color": "accent"
+              },
+              {
+                "label": "内存",
+                "field": "100 * (memoryBytes - availableBytes) / memoryBytes",
+                "color": "muted"
+              }
+            ],
+            "missing": "—"
+          }
+        ],
+        "states": [
+          "正常",
+          "余额低",
+          "无主机",
+          "数据过期",
+          "部分失败",
+          "未登录"
+        ]
+      },
+      "limitations": [
+        "预计时长按余额除以当前消耗速率计算，速率为零时不估算。",
+        "ColorOS 可能需要在全部卡片底部进入插件列表手动添加。"
+      ]
+    },
+    {
+      "id": "dev.colab.demo",
+      "name": "Colab Terminal",
+      "version": "2.0.0",
+      "versionCode": 12,
+      "module": "demo",
+      "description": "在手机上登录 Google Colab，运行 CLI 命令、编辑 Notebook 并管理远端运行时。",
+      "features": [
+        "交互终端",
+        "Notebook 编辑与执行",
+        "Drive 挂载",
+        "会话管理",
+        "任务重连",
+        "文件传输"
+      ],
+      "apk": "https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-demo.apk",
+      "source": "https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-android-src.zip",
+      "guide": "README.md",
+      "widgets": []
+    }
+  ]
+}

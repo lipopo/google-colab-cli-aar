@@ -1,14 +1,50 @@
-# Colab Terminal for Android 2.0.0
+# Google Colab for Android
 
-[SDK 接入与 API 示例](SDK.md) · [1.4 至 1.9 实施计划](ROADMAP.md) · [分阶段验证](VALIDATION.md)
+[App Gallery](#app-gallery) · [SDK 接入与 API 示例](SDK.md) · [1.4 至 1.9 实施计划](ROADMAP.md) · [分阶段验证](VALIDATION.md)
 
-2.0 新增原生 Notebook 编辑与执行，支持富媒体和中断。此前版本已实现结构化会话、硬件采集、可重连任务、文件续传、GitHub 与 Hugging Face 接入、环境模板和生命周期事件。原始 CLI 与 Drive 接口继续可用。
+[v2.1.0](https://github.com/lipopo/google-colab-cli-aar/releases/tag/v2.1.0) 包含两款可独立安装的应用。用 **Colab Monitor** 在桌面查看余额和主机，用 **Colab Terminal** 执行命令和 Notebook。两款应用使用 Android SDK 2.0.0，分别登录。
 
 [上游 google-colab-cli](https://github.com/googlecolab/google-colab-cli/tree/8ba63ff1702dc15a7ac47bf68d187ca826f1d9b7) 的 Android 封装。AAR 内置 CPython 3.12.13、原版 CLI、Google 的 Jupyter 客户端分支、Python 依赖、OpenSSH 和 Android 适配层。每条命令启动独立进程，手机无需 Termux、电脑代理或 Python 安装。代码在 Colab 运行时执行。Google 登录、Colab 后端和 WebSocket 都需要网络。
 
+## App Gallery
+
+### Colab Monitor · 1.0.0
+
+[下载 Monitor APK](https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-monitor.apk) · [独立源码包（含 AAR）](https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-monitor-src.zip) · [安装与使用](monitor/README.md)
+
+用桌面卡片查看账号还剩多少 CU、当前每小时消耗多少，以及哪些主机仍在运行。点击右上角可手动刷新。以下预览由 Android 在 PHK110 上使用合成数据绘制。
+
+| 小号 2 × 2 | 中号 4 × 2 | 大号 4 × 4 |
+| --- | --- | --- |
+| <img src="monitor/src/main/res/drawable-xxhdpi/small_preview.png" width="166" alt="小卡显示 CU 余额、消耗速率和主机数"> | <img src="monitor/src/main/res/drawable-xxhdpi/medium_preview.png" width="348" alt="中卡显示预计可用时长和机型分布"> | <img src="monitor/src/main/res/drawable-xxhdpi/large_preview.png" width="348" alt="大卡显示两台主机的挂载状态和硬件指标"> |
+| 余额、速率和主机数 | 增加预计时长和机型分布 | 展示前两台主机及可选的硬件指标 |
+
+**如何读图**
+
+- 底部橙色折线表示近 6 小时的账号消耗速率（CU/h），右端圆点表示最后一次采样。首次使用需积累至少两个采样点。长时间缺测时断线，过期或查询失败时曲线变灰。
+- 预计可用时长等于余额除以当前消耗速率。零消耗时显示横线。该估算无法预测单台主机何时回收。
+- 大卡的橙色进度条显示 GPU 或 CPU 使用率，灰色条显示内存占用。需要先在 Monitor 中为自己的主机命名并开启 SSH 采样。指标缺失时显示横线。
+- 余额达到提醒阈值时，卡片增加橙色描边和「余额低」标签。默认阈值为 10 CU，可自行调整或关闭。
+
+[查看低余额效果](design/amber-low.png) · [下载离线交互稿和预览图](https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-gallery.zip) · [应用与图表元数据](gallery.json)
+
+登录后可选择 15、30、60 或 120 分钟刷新间隔。Android 后台调度可能延迟，请以卡片时间戳为准。ColorOS 如未弹出添加确认页，可在「卡片 → 全部卡片」滑到底部进入「插件」。PHK110 的桌面绑定和持续后台刷新尚未完成验证。
+
+### Colab Terminal · 2.0.0
+
+[下载 Terminal APK](https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-demo.apk) · [工程源码](https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-android-src.zip) · [快速试用](#试用)
+
+在手机上运行 Colab CLI，管理会话、挂载 Drive、传输文件和重连任务。原生 Notebook 编辑器支持连续执行单元格、预览富媒体输出、中断和保存。
+
+### Gallery 数据与构建
+
+[gallery.json](gallery.json) 的 `apps` 按包名标识应用。`widgets` 记录尺寸、预览图和字段，`design.charts` 描述折线和资源条的来源、单位及缺测处理。图片路径相对于仓库根目录，外部页面可拼接 `assetBaseUrl`。解压 `colab-gallery.zip` 后打开 `design/amber.html` 可离线切换六种状态。
+
+运行 `bash monitor/build.sh` 可用仓库中的通用 AAR 构建 Monitor。运行 `python3 scripts/gallery.py` 校验目录并生成独立源码包和图集。GitHub Actions 在发布前验证两个 APK、五份 AAR、源码和 Gallery。两款 APK 均使用测试签名。
+
 ## 下载
 
-[Android AAR](dist/colab.aar) · [Demo APK](dist/colab-demo.apk) · [源码包](dist/colab-android-src.zip) · [SHA-256 校验值](dist/SHA256SUMS)
+[Android AAR](dist/colab.aar) · [Monitor APK](dist/colab-monitor.apk) · [Demo APK](dist/colab-demo.apk) · [源码包](dist/colab-android-src.zip) · [SHA-256 校验值](dist/SHA256SUMS)
 
 克隆仓库后运行 `(cd dist && sha256sum -c SHA256SUMS)` 校验制品。重新构建后运行 `bash package.sh` 更新源码包和校验值。
 

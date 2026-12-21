@@ -1,13 +1,27 @@
-## Colab Android SDK 2.0.0
+## Colab Monitor 1.0.0 与 App Gallery
 
-- 新增 Notebook 编辑器和 Java API。可新建、打开、编辑及保存 nbformat 4 文件，在同一 Jupyter 内核中执行当前格或全部代码，预览富媒体输出并中断执行。
-- 集成 Drive 挂载管理、运行时资源采样、任务重连与日志、分块文件传输、GitHub、Hugging Face、环境模板、历史和用量提醒。
-- 保留上游 CLI 调用方式与四种 Android ABI，最低 Android 8.0（API 26）。
+[安装 Monitor](https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-monitor.apk) · [安装 Terminal](https://github.com/lipopo/google-colab-cli-aar/releases/download/v2.1.0/colab-demo.apk) · [浏览 App Gallery](https://github.com/lipopo/google-colab-cli-aar/blob/v2.1.0/README.md#app-gallery)
 
-## 选择制品
+本次仓库版本为 v2.1.0。新增独立的 Colab Monitor 1.0.0，沿用 Android SDK 和 Colab Terminal 2.0.0。两款应用可同时安装，需分别登录 Google 账号。
 
-宿主应用只需引用一份 AAR。通用版为 `colab.aar`，也可选用 arm64-v8a、armeabi-v7a、x86 或 x86_64 单架构版。Demo APK 使用测试签名，供体验与验证。源码包中包括构建脚本、源码和测试，首次构建需准备外部依赖。使用 SHA256SUMS 校验下载文件。
+![Colab Monitor 三种卡片设计，示例数据](https://raw.githubusercontent.com/lipopo/google-colab-cli-aar/v2.1.0/design/amber.png)
 
-请只执行可信的 Notebook。代码能访问运行时中的文件与凭据。运行可能消耗 CU，关闭应用不会释放机器。硬件采集、任务、远端 Notebook 文件读写需要运行时支持 SSH。Android 后台刷新可能受系统限制。
+- 2×2 卡片展示余额、每小时消耗和主机数。4×2 增加预计可用时长与机型分布。4×4 增加主机、Drive 状态和可选的 SSH 硬件指标。
+- 六小时折线按本地采样绘制。支持手动刷新、调整刷新间隔、低余额提示和隐藏主机名称。
+- 新增机器可读的 gallery.json，记录应用、下载链接、卡片、品牌色和图表规则。解压 colab-gallery.zip 后打开 design/amber.html 即可离线切换六种示例状态。
 
-[快速上手](https://github.com/lipopo/google-colab-cli-aar/blob/v2.0.0/README.md) · [SDK 指南](https://github.com/lipopo/google-colab-cli-aar/blob/v2.0.0/SDK.md) · [验证范围](https://github.com/lipopo/google-colab-cli-aar/blob/v2.0.0/VALIDATION.md)
+## 下载选择
+
+| 文件 | 内容 |
+| --- | --- |
+| colab-monitor.apk | 桌面卡片与用量监控 |
+| colab-monitor-src.zip | 独立 Monitor 工程，含通用 AAR 和 Gradle Wrapper |
+| colab-demo.apk | Terminal、CLI 和 Notebook |
+| colab.aar、四份单架构 AAR | SDK 2.0.0，支持 arm64-v8a、armeabi-v7a、x86 和 x86_64 |
+| colab-android-src.zip | SDK、两个应用、构建脚本、测试和设计稿的源码 |
+| gallery.json、colab-gallery.zip | 应用目录和离线设计预览 |
+| SHA256SUMS、SHA256SUMS.aar | 全部下载文件及仅 AAR 的 SHA-256 清单 |
+
+最低 Android 8.0。APK 使用测试签名。PHK110 上已验证 Monitor 登录、用量查询和空主机列表，18 种卡片组合使用合成数据测试。ColorOS 的桌面绑定与后台持续刷新尚未完成验证。若一键添加无响应，可在桌面「卡片 → 全部卡片」滑到底部进入「插件」。系统省电可能延迟刷新。
+
+[Monitor 指南](https://github.com/lipopo/google-colab-cli-aar/blob/v2.1.0/monitor/README.md) · [SDK 接入](https://github.com/lipopo/google-colab-cli-aar/blob/v2.1.0/SDK.md)

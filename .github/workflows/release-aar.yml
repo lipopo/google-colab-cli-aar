@@ -1,35 +1,53 @@
-name: Publish Android AAR
+name: Publish Android SDK and App Gallery
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  gallery:
+    uses: ./.github/workflows/app-gallery.yml
   publish:
+    needs: gallery
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check all Android artifacts
+      - name: Check Android SDK, applications and sources
         run: |
+          set -euo pipefail
           (cd dist && sha256sum --check --strict SHA256SUMS)
           python3 tests/artifacts.py
           python3 tests/sdk.py -v
           unzip -tq dist/colab-android-src.zip
-          grep -F "versionName '${GITHUB_REF_NAME#v}'" demo/build.gradle
-      - name: Publish universal and single-ABI libraries
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-gallery
+          path: verified
+      - name: Prepare verified downloads
+        run: |
+          set -euo pipefail
+          cmp gallery.json verified/gallery.json
+          cmp dist/colab-monitor.apk verified/dist/colab-monitor.apk
+          cp verified/gallery.json verified/dist/colab-{gallery,monitor-src}.zip dist/
+          cd dist
+          grep -E "  colab(-[a-z0-9_-]+)?[.]aar$" SHA256SUMS > SHA256SUMS.aar
+          sha256sum gallery.json colab-gallery.zip colab-monitor-src.zip SHA256SUMS.aar >> SHA256SUMS
+          sha256sum -c --strict SHA256SUMS
+      - name: Publish SDK, both apps, Gallery and checksums
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          grep -E "  colab(-[a-z0-9_-]+)?[.]aar$" SHA256SUMS > SHA256SUMS.aar
           gh release create "$TAG" colab.aar colab-{arm64-v8a,armeabi-v7a,x86,x86_64}.aar \
-            colab-demo.apk colab-android-src.zip SHA256SUMS SHA256SUMS.aar \
-            --verify-tag --title "Google Colab CLI for Android $TAG" \
+            colab-{demo,monitor}.apk colab-{android-src,monitor-src,gallery}.zip gallery.json \
+            SHA256SUMS SHA256SUMS.aar --verify-tag --title "Google Colab for Android $TAG · App Gallery" \
             --notes-file ../RELEASE.md

@@ -11,4 +11,6 @@ fi
 bash scripts/collect.sh
 apksigner verify dist/colab-demo.apk
 zipalign -c -P 16 4 dist/colab-demo.apk
+bash monitor/build.sh "$@"
 bash package.sh
+python3 scripts/gallery.py

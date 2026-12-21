@@ -1,0 +1,61 @@
+name: Android App Gallery
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Validate Gallery and assemble standalone project
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c --strict SHA256SUMS)
+          python3 scripts/gallery.py
+          unzip -q dist/colab-monitor-src.zip -d "$RUNNER_TEMP/monitor"
+      - name: Build and lint Monitor from its source download
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          cd "$RUNNER_TEMP/monitor"
+          ./gradlew --no-daemon :monitor:assembleRelease :monitor:lintRelease :monitor:assembleReleaseAndroidTest
+      - name: Check distribution APK signatures, package versions and alignment
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          for apk in dist/colab-{monitor,demo}.apk; do
+            apksigner verify "$apk"
+            zipalign -c -P 16 4 "$apk"
+          done
+          python3 - <<'PY'
+          import json, subprocess
+          for app in json.load(open("gallery.json"))["apps"]:
+              apk = "dist/" + app["apk"].split("/")[-1]
+              package = subprocess.check_output(["aapt", "dump", "badging", apk], text=True).splitlines()[0]
+              assert f"name='{app['id']}' versionCode='{app['versionCode']}' versionName='{app['version']}'" in package
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-gallery
+          path: |
+            gallery.json
+            dist/colab-gallery.zip
+            dist/colab-monitor-src.zip
+            dist/colab-monitor.apk
+          compression-level: 0
+          retention-days: 7
