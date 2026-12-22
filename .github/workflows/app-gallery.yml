@@ -28,10 +28,12 @@ jobs:
           (cd dist && sha256sum -c --strict SHA256SUMS)
           python3 scripts/gallery.py
           unzip -q dist/colab-monitor-src.zip -d "$RUNNER_TEMP/monitor"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
       - name: Build and lint Monitor from its source download
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
           cd "$RUNNER_TEMP/monitor"
           ./gradlew --no-daemon :monitor:assembleRelease :monitor:lintRelease :monitor:assembleReleaseAndroidTest
       - name: Check distribution APK signatures, package versions and alignment
